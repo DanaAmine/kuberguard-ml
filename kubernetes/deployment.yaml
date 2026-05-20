@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kuberguard-inference
+  namespace: kuberguard
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: kuberguard-inference
+  template:
+    metadata:
+      labels:
+        app: kuberguard-inference
+    spec:
+      serviceAccountName: kuberguard-responder
+      containers:
+        - name: inference
+          image: kuberguard-ml:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "evaluation/benchmark.py"]
+          envFrom:
+            - configMapRef:
+                name: kuberguard-config
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kuberguard-inference
+  namespace: kuberguard
+spec:
+  selector:
+    app: kuberguard-inference
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

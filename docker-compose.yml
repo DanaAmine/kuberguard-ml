@@ -1,0 +1,43 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+  kuberguard:
+    build: .
+    depends_on:
+      - redis
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./results:/app/results
+  metrics-exporter:
+    image: python:3.11-slim
+    working_dir: /app
+    command: python dashboard/metrics_exporter.py
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/app
+  prometheus:
+    image: prom/prometheus:latest
+    depends_on:
+      - metrics-exporter
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./dashboard/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  grafana:
+    image: grafana/grafana:latest
+    depends_on:
+      - prometheus
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./dashboard/grafana_dashboard.json:/var/lib/grafana/dashboards/kuberguard.json:ro
+      - ./dashboard/provisioning:/etc/grafana/provisioning:ro
